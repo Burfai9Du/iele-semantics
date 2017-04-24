@@ -74,8 +74,8 @@ state (what the next map key is) when actually running these.
          </account>
       [structural]
 
-    syntax KItem ::= "#setAcctBalance" AcctID Int
- // ---------------------------------------------
+    syntax KItem ::= "#setAcctBalance" AcctID Word
+ // ----------------------------------------------
     rule <k> #setAcctBalance ACCT BAL => . ... </k>
          <account>
             <acctID> ACCT </acctID>
@@ -84,24 +84,24 @@ state (what the next map key is) when actually running these.
          </account>
       [structural]
 
-    syntax KItem ::= "#increaseAcctBalance" AcctID Int [strict(2)]
- // --------------------------------------------------------------
+    syntax KItem ::= "#increaseAcctBalance" AcctID Word [strict(2)]
+ // ---------------------------------------------------------------
     rule #increaseAcctBalance .AcctID BAL => . [structural]
     rule <k> #increaseAcctBalance ACCT BAL => . ... </k>
          <account>
             <acctID> ACCT </acctID>
-            <balance> X => X +Int BAL </balance>
+            <balance> X => X +Word BAL </balance>
             ...
          </account>
       [structural]
 
-    syntax KItem ::= "#decreaseAcctBalance" AcctID Int [strict(2)]
- // --------------------------------------------------------------
+    syntax KItem ::= "#decreaseAcctBalance" AcctID Word [strict(2)]
+ // ---------------------------------------------------------------
     rule #decreaseAcctBalance .AcctID BAL => . [structural]
     rule <k> #decreaseAcctBalance ACCT BAL => . ... </k>
          <account>
             <acctID> ACCT </acctID>
-            <balance> X => X -Int BAL </balance>
+            <balance> X => X -Word BAL </balance>
             ...
          </account>
       [structural]
@@ -193,7 +193,7 @@ module EVM-INTRAPROCEDURAL
 
     rule <k> . => OP </k>
          <id> ACCT </id>
-         <pc> PCOUNT => PCOUNT +Int 1 </pc>
+         <pc> PCOUNT => PCOUNT +Word 1 </pc>
          <gas> G => G -Word #gas(OP) </gas>
          <account>
             <acctID> ACCT </acctID>
@@ -218,7 +218,7 @@ module EVM-INTRAPROCEDURAL
          <wordStack> W0 : W1 : W2 : W3 : WS => WS </wordStack>
       [structural]
 
-    rule <k> W0:Int ~> #push => . ... </k>
+    rule <k> W0:Word ~> #push => . ... </k>
          <wordStack> WS => W0 : WS </wordStack>
       [structural]
 
@@ -232,9 +232,9 @@ module EVM-INTRAPROCEDURAL
          <localMem> ... INDEX |-> VALUE ... </localMem>
       [structural]
 
-    rule <k> DUP [ N ] => WS[N -Int 1] ~> #push ~> #checkStackSize </k>
+    rule <k> DUP [ N ] => WS[N -Word 1] ~> #push ~> #checkStackSize </k>
          <wordStack> WS </wordStack>
-         requires N >Int 0 andBool N <=Int 16
+         requires ((N >Word 0) ==K bool2Word(true)) andBool ((N <Word 17) ==K bool2Word(true))
       [structural]
 
     rule JUMP DEST => #setProgramCounter DEST    [structural]

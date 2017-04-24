@@ -222,6 +222,7 @@ module EVM-OPCODE
     syntax Map ::= #asMap ( OpCodes ) [function]
                  | #asMap ( Int , OpCodes ) [function]
  // --------------------------------------------------
+    rule #asMap( OPS:OpCodes )         => #asMap(0, OPS)
     rule #asMap( N , .OpCodes )        => .Map
     rule #asMap( N , OP:OpCode ; OCS ) => N |-> OP #asMap(N +Int 1, OCS)
 
@@ -265,10 +266,9 @@ pretty format can be read in.
 
     syntax WordStack ::= #parseWordStack ( String ) [function]
  // ----------------------------------------------------------
-    rule #parseWordStack( S ) => #parseHexWord(substrString(S, 0, 2)) : #parseWordStack(substrString(S, 2, lengthString(S)))
+    rule #parseWordStack( "" ) => .WordStack
+    rule #parseWordStack( S )  => #parseHexWord(substrString(S, 0, 2)) : #parseWordStack(substrString(S, 2, lengthString(S)))
       requires lengthString(S) >=Int 2
-    rule #parseWordStack( S ) => #parseHexWord(S)
-      requires lengthString(S) <Int 2
 
     syntax OpCodes ::= #dasmOpCode ( String , String ) [function]
  // -------------------------------------------------------------
