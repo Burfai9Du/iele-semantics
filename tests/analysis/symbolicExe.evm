@@ -11,7 +11,7 @@ run {
             "value": "0x0de0b6b3a7640000", 
             "address": "0x0f572e5295c57f15886f9b263e2f6d2d6c7b5ec6", 
             "data": "0x", 
-            "gasPrice": #symbolicWord
+            "gasPrice": "0x5af3107a4000"
         }, 
       
         "gas": "0x01730c", 
