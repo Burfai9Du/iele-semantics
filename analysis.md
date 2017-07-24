@@ -1,94 +1,87 @@
-Semantics-Based EVM Program Analysis
-====================================
+Analysis Tools
+==============
 
-K allows analysis tools to be developed independently of the programming language.
-This allows programming language experts to provide semantics to their languages and formal methods experts to provide the analysis tools independently.
-This modular approach to formal analysis also ensures that the analysis tools are "kept honest", in that they cannot have special hard-coded hacks for each language.
+Here, we define analysis tools specific to EVM.
+These tools are defined as extensions of the semantics, utilizing the underlying machinery to do execution.
+One benefit of K is that we do not have to re-specify properties about the operational behavior in our analysis tools; instead we can take the operational behavior directly.
 
-One particularly useful formal analysis tool developed for K is the Reachability Logic prover [@oopsla-2016].
-This prover accepts as input a K definition and a set of reachability theorems to be proven.
-It will then automatically attempt to prove the reachability theorems using the K definition.
+```{.k .uiuck .rvk}
+requires "evm.k"
 
-A reachability theorem is of the form $\phi \reaches \psi$, where $\phi$ are $\psi$ are formulas in the static logic (in the case of K, a fragment of Matching Logic [@matching-logic]).
-This states that every state in the set of states represented by the Matching Logic formula $\phi$ will either reach a state in $\psi$ or will not terminate.
-Matching Logic allows representing code as data (algebraically), so the formula's $\phi$ and $\psi$ can contain code.
-This means that a Hoare Logic triple $\{P\} C \{Q\}$ can be written as the reachability theorem $P \land C \reaches Q \land \eps$, where $\eps$ is the empty program.
-
-In Hoare Logic, it's quite common that a loop invariant must be supplied to move the verification over looping behavior.
-In Reachability Logic, this is generalized to a language indpendent notion called a "circularity".[^circularity]
-As in Hoare Logic, the circularities must be supplied ahead of time (or inferred automatically, which our tool does not do yet).
-
-[^circularity]: These are called circularities because they are directly related to application of the Circularity inference rule in Reachability Logic.
-
-Gas Complexity Analysis
------------------------
-
-Many interesting properties can be formed as reachability queries, including functional correctness.
-The query made is $\phi \land C \reaches \psi \land \eps$, which $C$ is the code to be executed (potentially containing symbolic values and subject to the constraint $\phi$), and $\psi$ is a formula stating "the correct answer was computed".
-If it's proven using the Reachability Logic proof system, that means that any terminating execution of $C$ setup in initial state $\phi$ will eventually reach a state in $\psi$.
-
-Verifying the complexity of a computation can be done in much the same manner as verifying functional correctness.
-In K, an extra cell is added to the configuration which increments each time the rule it's tracking is used.
-As an example, we'll provide a rough sketch of verifying the number of integer multiplications in a program.
-
--   First add a cell `numMults` to the configuration tracking the number of multiplications.
-
-```{.k, .paper}
-    configuration ...
-                  <numMults> 0 </numMults>
-                  ...
+module EVM-ANALYSIS
+    imports ETHEREUM
 ```
 
--   Modify the rule which calls the builtin multiplication `_*Int_` to increment the multiplication counter.
+Gas Analysis
+------------
 
-```{.k, .paper}
-    rule <k> I:Int *IExp I':Int => I *Int I' ... </k>
-         <numMults> N => N +Int 1 </numMults>
+Gas analysis tools will help in determining how much gas to call a contract with given a specific input.
+This can be used to ensure that computation will finish without throwing an exception and rolling back state.
+Here we provide a simplistic gas analysis tool (which just returns an approximation of the gas used for each basic block).
+This tool should be extended to take advantage of the symbolic execution engine so that we can provide proper bounds on the gas used.
+
+-   The mode `GASANALYZE` performs gas analysis of the program instead of executing normally.
+
+```{.k .uiuck .rvk}
+    syntax Mode ::= "GASANALYZE"
 ```
 
--   Prove the following reachability theorem (where `f` is the "multiplication complexity" you want to prove):
+We'll need to make summaries of the state which collect information about how much gas has been used.
 
-```{.k, .paper}
-    rule <k> CODE => . </k>
-         <numMults> N:Int => M:Int </numMults>
-         ...
-      requires M ==Int f(N)
+-   `#beginSummary` appends a new (unfinished) summary entry in the `analysis` cell under the key `"gasAnalyze"`.
+-   `#endSummary` looks for an unfinished summary entry by the key `"gasAnalyze"` and performs the substraction necessary to state how much gas has been used since the corresponding `#beginSummary`.
+
+```{.k .uiuck .rvk}
+    syntax Summary ::= "{" Int "|" Int "|" Int "}"
+                     | "{" Int "==>" Int "|" Int "|" Int "}"
+ // --------------------------------------------------------
+
+    syntax InternalOp ::= "#beginSummary"
+ // -------------------------------------
+    rule <k> #beginSummary => . ... </k> <pc> PCOUNT </pc> <gas> GAVAIL </gas> <memoryUsed> MEMUSED </memoryUsed>
+         <analysis> ... "blocks" |-> ((.List => ListItem({ PCOUNT | GAVAIL | MEMUSED })) REST) ... </analysis>
+
+    syntax KItem ::= "#endSummary"
+ // ------------------------------
+    rule <k> (#end => .) ~> #endSummary ... </k>
+    rule <k> #endSummary => . ... </k> <pc> PCOUNT </pc> <gas> GAVAIL </gas> <memoryUsed> MEMUSED </memoryUsed>
+         <analysis> ... "blocks" |-> (ListItem({ PCOUNT1 | GAVAIL1 | MEMUSED1 } => { PCOUNT1 ==> PCOUNT | GAVAIL1 -Int GAVAIL | MEMUSED -Int MEMUSED1 }) REST) ... </analysis>
 ```
 
-Other complexity metricts can be tracked by adding to the associated rules (or weighing each associated rule and adding all the results in a single cell).
+-   In `GASANALYZE` mode, summaries of the state are taken at each `#gasBreaks` opcode, otherwise execution is as in `NORMAL`.
 
-### EVM Gas Usage Analysis
+```{.k .uiuck .rvk}
+    rule <mode> GASANALYZE </mode>
+         <k> #next => #setMode NORMAL ~> #execTo #gasBreaks ~> #setMode GASANALYZE ... </k>
+         <pc> PCOUNT </pc>
+         <program> ... PCOUNT |-> OP ... </program>
+      requires notBool (OP in #gasBreaks)
 
-The EVM have one specific quantity people are interested in tracking: the gas consumed during execution.
-In fact, the semantics must already track the gas in the `gas` cell because it affects execution.
-Proving that no more than a certain amount of gas will be consumed during execution would allow for confidence that a contract won't fail due to running out of gas.
+    rule <mode> GASANALYZE </mode>
+         <k> #next => #endSummary ~> #setPC (PCOUNT +Int 1) ~> #setGas 1000000000 ~> #beginSummary ~> #next ... </k>
+         <pc> PCOUNT </pc>
+         <program> ... PCOUNT |-> OP ... </program>
+      requires OP in #gasBreaks
 
-Here, we prove a reachability claim about the program `PUSH(1, 3) ; PUSH(1, 7) ; ADD ; .OpCodes`.
+    syntax Set ::= "#gasBreaks" [function]
+ // --------------------------------------
+    rule #gasBreaks => (SetItem(JUMP) SetItem(JUMPI) SetItem(JUMPDEST))
 
--    The pre-condition is that the program counter is a 0 (about to execute), and the word-stack has few enough elements to avoid a stack overflow.
--    The post-condition states that the program counter reaches 5 (execution happens), no exception shows on the `op` cell, and less than 10 gas is consumed.
+    syntax InternalOp ::= "#setPC"  Int
+                        | "#setGas" Int
+ // -----------------------------------
+    rule <k> #setPC PCOUNT  => . ... </k> <pc> _ => PCOUNT </pc>
+    rule <k> #setGas GAVAIL => . ... </k> <gas> _ => GAVAIL </gas>
+```
 
-```{.k, .paper, .spec1}
-module GAS-PROOF-SPEC
+-   `#gasAnalyze` analyzes the gas of a chunk of code by setting up the analysis state appropriately and then setting the mode to `GASANALYZE`.
 
-    rule <op>  #next => . </op>
-         <gas>     N => M </gas>
-         <pc>      0 => 5 </pc>
-         <program> #asMapOpCodes( PUSH(1, 3) ; PUSH(1, 7) ; ADD ; .OpCodes ) </program>
-         <wordStack> WS </wordStack>
-      requires (N -Int M) <Int 10 andBool #sizeWordStack(WS) <Int 1020
-
+```{.k .uiuck .rvk}
+    syntax KItem ::= "#gasAnalyze"
+ // ------------------------------
+    rule <k> #gasAnalyze => #setGas 1000000000 ~> #beginSummary ~> #setMode GASANALYZE ~> #execute ~> #endSummary ... </k>
+         <pc> _ => 0 </pc>
+         <gas> _ => 1000000000 </gas>
+         <analysis> _ => ("blocks" |-> .List) </analysis>
 endmodule
 ```
-
-Standard Token Contracts
-------------------------
-
-
-???
-
-Resources
----------
-
--   [Semantics-Based Program verifiers for All Languages](http://fsl.cs.illinois.edu/FSL/papers/2016/stefanescu-park-yuwen-li-rosu-2016-oopsla-public.pdf)
--   [Matching Logic Paper](???)
