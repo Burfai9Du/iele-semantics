@@ -22,18 +22,18 @@ imports ETHEREUM-SIMULATION
                 <interimStates> .List              </interimStates>
                 <callLog>       .Set               </callLog>
                 <txExecState>
-					<program>  %function_transferFrom                              </program>
+		    <program>   %HKG_Program                                     </program>
                     <id>        %ACCT_ID                                         </id>
                     <caller>    %CALLER_ID                                       </caller>
                     <callData>  .WordStack                                       </callData>
                     <callValue> 0                                                </callValue>
                     <wordStack> 
-					            TRANSFER         : %CALLER_ID   : %ORIGIN_ID : WS 
-					         => B1 -Int TRANSFER : 0 : TRANSFER : %CALLER_ID : %ORIGIN_ID : WS   
-                                                     							 </wordStack>                                                   
+				 TRANSFER         : %CALLER_ID   : %ORIGIN_ID : WS 
+			  => A1 -Int TRANSFER : 0 : TRANSFER : %CALLER_ID : %ORIGIN_ID : WS   
+                                                     				 </wordStack>                                                   
                     <localMem>     .Map  => _                                    </localMem>
                     <pc>           818   => 1331                                 </pc>
-					<gas>          G     => G -Int 16071                        </gas>
+		    <gas>          G     => G -Int 16071                         </gas>
                     <previousGas>  _     => _                                    </previousGas>
                 </txExecState>
                 <substate>
@@ -42,7 +42,7 @@ imports ETHEREUM-SIMULATION
                     <refund>       0  => _          </refund>
                 </substate>
                 <gasPrice>     _                                                </gasPrice>
-                <origin>       %ORIGIN_ID										</origin>
+                <origin>       %ORIGIN_ID					</origin>
                 <gasLimit>     _                                                </gasLimit>
                 <coinbase>     %COINBASE_VALUE                                   </coinbase>
                 <timestamp>    1                                                </timestamp>
@@ -56,13 +56,13 @@ imports ETHEREUM-SIMULATION
                     <account>
                         <acctID>   %ACCT_ID  </acctID>
                         <balance>  BAL                                  </balance>
-                        <code>     %function_transferFrom               </code>
+                        <code>     %HKG_Program                         </code>
                         <storage>... 
-									%ACCT_1_BALANCE |-> (B1 => B1 -Int TRANSFER)
-									%ACCT_1_ALLOWED |-> (A1 => A1 -Int TRANSFER) 
-									%ACCT_2_BALANCE |-> (B2 => B2 +Int TRANSFER) 
-									%ACCT_2_ALLOWED |->  _
-                                      ...		                       </storage>
+				   %ACCT_1_BALANCE |-> (B1 => B1 -Int TRANSFER)
+				   %ACCT_1_ALLOWED |-> (A1 => A1 -Int TRANSFER) 
+				   %ACCT_2_BALANCE |-> (B2 => B2 +Int TRANSFER) 
+				   %ACCT_2_ALLOWED |->  _
+                                      ...		               </storage>
                         <acctMap> "nonce" |-> 0                        </acctMap>
                     </account>
                 </accounts>
@@ -72,7 +72,7 @@ imports ETHEREUM-SIMULATION
 		requires B2 >=Int 0
 		 andBool TRANSFER >Int 0
 		 andBool B1 >=Int TRANSFER
-         andBool A1 >=Int TRANSFER 		 
+                 andBool A1 >=Int TRANSFER 		 
 		 andBool B2 +Int TRANSFER <Int 2^Int 256
 		 andBool A1 <Int 2^Int 256
 		 andBool B1 <Int 2^Int 256
@@ -80,3 +80,4 @@ imports ETHEREUM-SIMULATION
 		 andBool G  >=Int 16071
 
 endmodule
+
