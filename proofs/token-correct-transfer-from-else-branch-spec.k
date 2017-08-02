@@ -27,12 +27,12 @@ imports ETHEREUM-SIMULATION
                     <callData>  .WordStack                                       </callData>
                     <callValue> 0                                                </callValue>
                     <wordStack> 
-					            TRANSFER     :  %CALLER_ID   : %ORIGIN_ID :  WS
-					         => 0 : TRANSFER :  %CALLER_ID   : %ORIGIN_ID :  WS
-                                                     							 </wordStack>                                                   
+				TRANSFER     :  %CALLER_ID   : %ORIGIN_ID :  WS
+			     => 0 : TRANSFER :  %CALLER_ID   : %ORIGIN_ID :  WS
+                                                     				 </wordStack>                                                   
                     <localMem>     .Map  => _                                    </localMem>
                     <pc>           818   => 1451                                 </pc>
-					<gas>          500 => _                                     </gas>
+		    <gas>          500 => _                                     </gas>
                     <previousGas>  _     => _                                    </previousGas>
                 </txExecState>
                 <substate>
@@ -41,7 +41,7 @@ imports ETHEREUM-SIMULATION
                     <refund>       0  => _          </refund>
                 </substate>
                 <gasPrice>     _                                                </gasPrice>
-                <origin>       %ORIGIN_ID										</origin>
+                <origin>       %ORIGIN_ID					</origin>
                 <gasLimit>     _                                                </gasLimit>
                 <coinbase>     %COINBASE_VALUE                                   </coinbase>
                 <timestamp>    1                                                </timestamp>
@@ -55,13 +55,13 @@ imports ETHEREUM-SIMULATION
                     <account>
                         <acctID>   %ACCT_ID  </acctID>
                         <balance>  BAL                                  </balance>
-                        <code>     %HKG_Program               </code>
+                        <code>     %HKG_Program                         </code>
                         <storage>... 
-									%ACCT_1_BALANCE |-> B1
-									%ACCT_1_ALLOWED |-> A1 
-									%ACCT_2_BALANCE |-> B2 
-									%ACCT_2_ALLOWED |-> _
-                                      ...		                       </storage>
+				  (%ACCT_1_BALANCE |-> B1)
+				  (%ACCT_1_ALLOWED |-> A1) 
+				  (%ACCT_2_BALANCE |-> B2) 
+				  (%ACCT_2_ALLOWED |-> _)
+                                      ...		               </storage>
                         <acctMap> "nonce" |-> 0                        </acctMap>
                     </account>
                 </accounts>
@@ -69,12 +69,9 @@ imports ETHEREUM-SIMULATION
             </network>
         </ethereum>	
 
-		requires B2 >=Int 0
-		 andBool ((TRANSFER >Int 0 andBool B1 <Int TRANSFER andBool A1 >Int TRANSFER)
-		  orBool (TRANSFER ==Int 0 andBool B1 >Int TRANSFER andBool A1 >Int TRANSFER)
-		  orBool (TRANSFER >Int  0 andBool B1 >Int TRANSFER andBool A1 <Int TRANSFER))	 
-		 andBool A1 <Int 2^Int 256
-		 andBool B1 <Int 2^Int 256
-		 andBool #sizeWordStack(WS) <Int 1016
+	requires ((TRANSFER >Int 0 andBool B1 <Int TRANSFER andBool A1 >=Int TRANSFER)
+	  orBool (TRANSFER ==Int 0 andBool B1 >=Int TRANSFER andBool A1 >=Int TRANSFER)
+          orBool (TRANSFER >Int  0 andBool B1 >=Int TRANSFER andBool A1 <Int TRANSFER))	 
+	 andBool #sizeWordStack(WS) <Int 1016
 
 endmodule
